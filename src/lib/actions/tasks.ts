@@ -30,23 +30,6 @@ export async function createTask(
   revalidatePath(`/projects/${projectId}`);
 }
 
-export async function moveTask(
-  projectId: string,
-  taskId: string,
-  sectionId: string,
-  position: number,
-) {
-  const supabase = await createSupabaseServerClient();
-
-  const { error } = await supabase
-    .from('tasks')
-    .update({ section_id: sectionId, position })
-    .eq('id', taskId);
-
-  if (error) throw new Error(error.message);
-  revalidatePath(`/projects/${projectId}`);
-}
-
 export async function toggleTaskCompleted(
   taskId: string,
   projectId: string,
@@ -190,4 +173,25 @@ export async function updateTaskPriority(
   revalidatePath(`/projects/${projectId}`);
   revalidatePath('/my-tasks');
   revalidatePath('/timeline');
+}
+
+export async function reorderTasks(
+  projectId: string,
+  updates: { id: string; section_id: string; position: number }[],
+) {
+  const supabase = await createSupabaseServerClient();
+
+  const results = await Promise.all(
+    updates.map((u) =>
+      supabase
+        .from('tasks')
+        .update({ section_id: u.section_id, position: u.position })
+        .eq('id', u.id),
+    ),
+  );
+
+  const failed = results.find((r) => r.error);
+  if (failed?.error) throw new Error(failed.error.message);
+
+  revalidatePath(`/projects/${projectId}`);
 }
